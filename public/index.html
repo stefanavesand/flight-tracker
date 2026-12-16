@@ -1,0 +1,34 @@
+<!doctype html><html lang="sv"><meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<meta name=theme-color content="#092339">
+<title>Aloft · Flight Tracker</title>
+<link rel=manifest href=manifest.webmanifest><link rel=apple-touch-icon href=192.png>
+<link rel=stylesheet href=leaflet.css>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:760px;background:#061727;color:#fcfdff;font:16px system-ui;padding:18px}
+header,form,footer,article{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:6px 0 24px;color:#75ecd1;letter-spacing:3px}small,output,label{font-size:13px;color:#b1ccdf;letter-spacing:0}
+form,article{background:#102c43;border-radius:20px;padding:16px}label{width:42%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+input{display:block;color:white;background:none;border:none;width:100%;font:bold 32px system-ui;text-transform:uppercase;padding:0}
+button{color:#75ecd1;border:none;background:#193c53;padding:14px;border-radius:14px;font:bold 16px system-ui;cursor:pointer}
+footer button{flex:1}#gps{background:#75ecd1;color:#052035}#map{background:#092339;height:clamp(260px,41svh,500px);border-radius:20px;margin:12px 0}
+article{margin:12px 0;text-align:center}article div{flex:1}strong{display:block;font-size:clamp(16px,4.7vw,23px)}
+#state{position:absolute;top:14px;left:14px;z-index:500;background:#061727ed;border-radius:20px;padding:7px 12px;color:#87f3de;font-size:13px;pointer-events:none}
+.plane{font:32px/36px system-ui;color:#ffda80;text-align:center;text-shadow:0 2px 6px black}
+.leaflet-tooltip{background:#061727;color:white;border:0;font-weight:bold}
+p{font-size:14px;color:#abc6d9}#stop{width:100%}[hidden]{display:none}
+</style>
+<header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header>
+<form id=plan>
+<label>Från<input id=from aria-label=Från list=ports value=ARN maxlength=3 autocomplete=off><span></span></label>
+<button type=button id=swap aria-label="Byt riktning">⇄</button>
+<label>Till<input id=to aria-label=Till list=ports value=BCN maxlength=3 autocomplete=off><span></span></label>
+</form>
+<datalist id=ports></datalist>
+<div id=map><div id=state role=status>Läser karta…</div></div>
+<article><div><small>Kvar</small><strong id=left>–</strong></div><div><small>Fart</small><strong id=speed>–</strong></div><div><small>Höjd</small><strong id=alt>–</strong></div></article>
+<footer id=actions><button id=gps>Spåra live</button><button id=demo>Simulera</button></footer>
+<button hidden id=stop>Avsluta</button>
+<p id=info>Ange flygplatsens IATA-kod. Din position stannar på enheten.</p>
+<small>Översiktskarta · Natural Earth &amp; OurAirports · Endast för passagerare</small>
+<script src=leaflet.js></script><script type=module src=app.mjs></script></html>
