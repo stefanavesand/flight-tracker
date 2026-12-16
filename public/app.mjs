@@ -1,3 +1,4 @@
+import {ahead,indexPlaces} from './coming.mjs'
 import {progress,remainingMinutes,phase,verticalRate} from './trip.mjs'
 import {distance,bearing,route} from './geo.mjs'
 const $=id=>document.getElementById(id)
@@ -79,7 +80,61 @@ function drawTowns(){
   }
 }
 map.on('moveend',drawTowns)
+const pins=L.layerGroup().addTo(map)
+const focusLayer=L.layerGroup().addTo(map)
+let bands,frame,focusTimer
+const sides={left:'← Vänster',right:'Höger →',center:'Rakt fram'}
+function clearFeed(){
+  focusLayer.clearLayers()
+  frame=null
+  pins.clearLayers()
+  $('upcoming').hidden=true
+}
+function showFeed(p,heading,speed,step,waiting=false){
+  frame=[p,heading,speed,step,waiting]
+  pins.clearLayers()
+  const list=$('places')
+  list.replaceChildren()
+  $('upcoming').hidden=false
+  const end=path.at(-1)
+  const left=distance(p,end)
+  const planned=!Number.isFinite(heading)
+  const course=planned?bearing(p,end):heading
+  const demo=step!==undefined
+  $('basis').textContent=waiting?'Senaste position · riktning mot målet':planned?'Riktning mot målet':demo?'Simulerad kurs · tid i demonstrationen':'Aktuell kurs · tid vid oförändrad fart'
+  const hits=ahead(bands,p,course,land,left,$('side').value)
+  if(!hits.length)list.textContent=left<.05?'Vid målet':'Inga platser framför dig i detta urval.'
+  for(const hit of hits){
+    const point=[hit.point[0],hit.point[1]+360*Math.round((p[1]-hit.point[1])/360)]
+    const marker=L.circleMarker(point,{radius:5,color:'#ffdb88',weight:2,fillColor:'#102c43',fillOpacity:1})
+      .bindTooltip(Object.assign(document.createElement('span'),{textContent:hit.name})).addTo(pins)
+    const row=document.createElement('button')
+    const title=document.createElement('span')
+    const detail=document.createElement('small')
+    const side=document.createElement('b')
+    title.textContent=hit.name
+    side.textContent=sides[hit.side]
+    const seconds=demo?hit.along/left*(120-step)/2:speed>=1&&!planned?hit.along*3600/speed:null
+    const eta=seconds==null?'':seconds<60?' · ~'+Math.ceil(seconds)+' s':' · ~'+Math.round(seconds/60)+' min'
+    detail.textContent=hit.label+' · '+(hit.along<1?Math.round(hit.along*1000)+' m':hit.along.toFixed(1)+' km')+eta
+    row.append(title,side,detail)
+    row.onclick=()=>{
+      map.panTo(point,{animate:false})
+      clearTimeout(focusTimer)
+      focusLayer.clearLayers()
+      L.circleMarker(point,{radius:9,color:'#ffdb88',fillOpacity:.25})
+        .bindTooltip(Object.assign(document.createElement('span'),{textContent:hit.name}),
+          {permanent:true,className:'selected-place'}).addTo(focusLayer)
+      focusTimer=setTimeout(()=>focusLayer.clearLayers(),6000)
+      $('map').scrollIntoView({block:'center'})
+    }
+    list.append(row)
+  }
+}
+$('side').onchange=()=>{if(frame)showFeed(...frame)}
+
 function reset(){
+  clearFeed()
   session++
   document.body.classList.remove('active')
   $('routeTitle').hidden=true
@@ -114,6 +169,7 @@ function reset(){
   $('info').textContent=land?'Ange två orter. Den streckade linjen visar fågelvägen.':'Ange två flygplatskoder.'
   if(points.includes(undefined)||distance(...points)<0.001)return say(land?'Välj två olika orter':'Välj två olika flygplatser')
   path=route(...points)
+  showFeed(path[0],null,null)
   const line=L.polyline(path,{dashArray:'5 7',color:'#87f3de'}).addTo(layers)
   map.fitBounds(line.getBounds(),{padding:[48,55],maxZoom:land?10:7})
   codes.forEach((code,i)=>L.circleMarker(path[i*120],{radius:5,color:'white',fillOpacity:1})
@@ -151,6 +207,7 @@ function update(p,heading,speed,alt,rate,step){
   }else{
     $('eta').textContent=mins===null?'–':new Date(Date.now()+mins*60000).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})
   }
+  showFeed(p,speed>=1||step!==undefined?heading:null,speed,step)
   const prev=track.getLatLngs().at(-1)?.lng??path[0][1]
   p=[p[0],p[1]+360*Math.round((prev-p[1])/360)]
   track.addLatLng(p)
@@ -158,7 +215,7 @@ function update(p,heading,speed,alt,rate,step){
   const icon=plane.getElement().firstChild
   icon.textContent=land?'●':Number.isFinite(heading)?'✈':'●'
   icon.style.transform='rotate('+((heading??90)-90)+'deg)'
-  if(!map.getBounds().contains(p))map.panTo(p)
+  if(!focusLayer.getLayers().length&&!map.getBounds().contains(p))map.panTo(p)
   $('left').textContent=distance(p,path.at(-1))<1?metric(distance(p,path.at(-1))*1000,'m'):metric(distance(p,path.at(-1)),'km')
   $('speed').textContent=metric(speed,'km/h')
   $('alt').textContent=metric(alt,'m')
@@ -191,6 +248,7 @@ function start(live){
   if(!navigator.geolocation)return say('Plats saknas')
   const samples=[]
   function stale(){
+    if(frame&&!frame[4])showFeed(frame[0],null,null,undefined,true)
     $('phase').textContent='Väntar på position'
     for(const key of ['speed','alt','course','rate','eta'])$(key).textContent='–'
   }
@@ -205,9 +263,10 @@ function start(live){
   {enableHighAccuracy:true,maximumAge:0,timeout:300000})
 }
 async function init(){
-  const [data,world,places]=await Promise.all(['airports.json','world.json','towns.json'].map(async url=>(await fetch(url)).json()))
+  const [data,world,places,sights]=await Promise.all(['airports.json','world.json','towns.json','sights.json'].map(async url=>(await fetch(url)).json()))
   airports=data
   towns=places
+  bands=indexPlaces(towns,sights)
   names=towns.map(t=>normalize(t[0]))
   $('land').onclick=()=>chooseMode(true)
   $('flight').onclick=()=>chooseMode(false)

@@ -41,6 +41,15 @@ progress::-moz-progress-bar{background:#76ebd1}
 body.active nav,body.active #plan,body.active #choices,body.active #version{display:none}
 body.active #map{height:39svh}
 #routeTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+
+#upcoming{margin:16px 0;background:#102c43;padding:15px;border-radius:20px}
+#upcoming header{letter-spacing:0;margin:0 0 6px;font-size:19px}
+#side{background:#204660;border:0;color:white;font:16px system-ui;border-radius:9px;padding:7px}
+#places{margin:10px 0;color:#b1ccdf;font-size:14px}
+#places button{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;text-align:left;background:none;border-top:1px solid #264359;border-radius:0;color:white;padding:13px 0;width:100%}
+#places span{overflow-wrap:anywhere}
+#places small{grid-column:1/3;font-weight:400}
+#places b{color:#ffdc85;font-size:14px}
 </style>
 <header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div id=version style="justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
 <nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
@@ -59,6 +68,11 @@ body.active #map{height:39svh}
 <div><small id=arrivalLabel>Ankomst ≈</small><strong id=eta>–</strong></div></article></section>
 <footer id=actions><button id=gps>Spåra live</button><button id=demo>Simulera</button></footer>
 <button hidden id=stop>Avsluta</button>
+<section id=upcoming hidden>
+<header><b>På väg förbi</b><select id=side aria-label="Sida"><option value=all>Alla sidor</option><option value=left>Vänster</option><option value=right>Höger</option></select></header>
+<small id=basis></small><div id=places></div>
+<small>Avstånd längs kursen till närmaste passage. Tryck på en plats för att se den på kartan.</small>
+</section>
 <p id=info>Ange flygplatsens IATA-kod. Din position stannar på enheten.</p>
-<small>Översiktskarta · Natural Earth &amp; OurAirports · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, ortsurval) · Endast för passagerare</small>
+<small>Översiktskarta · Natural Earth &amp; OurAirports · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, orter och sevärdheter) · Endast för passagerare</small>
 <script src=leaflet.js></script><script type=module src=app.mjs></script></html>

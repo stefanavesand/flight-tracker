@@ -8,3 +8,5 @@ GitHub Actions tests pushes and PRs. Main publishes a versioned ZIP to Releases.
 Data: [OurAirports](https://ourairports.com/data/) scheduled airports with IATA codes and [Natural Earth](https://www.naturalearthdata.com/) 1:50m country polygons, public domain. Leaflet 1.9.4 license in public/LICENSE.
 
 Ground mode uses a modified [GeoNames cities1000](https://download.geonames.org/export/dump/) extract under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Populated places sorted by population, with name, country code and coordinates. Straight-line distance only. No turn-by-turn navigation.
+
+Coming Up uses the GeoNames SE country extract (CC BY 4.0), filtered to selected feature codes and reduced to names, Swedish categories and coordinates. Passage estimates assume constant track and speed. Visibility is not guaranteed.
