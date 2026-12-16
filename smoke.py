@@ -25,4 +25,15 @@ with sync_playwright() as p:
     page.click('#stop')
     page.click('#swap')
     assert page.input_value('#from')=='BCN'
+    page.click("#land")
+    page.fill("#from","Malmö")
+    page.locator("#choices button").first.click()
+    page.fill("#to","Lund")
+    page.locator("#choices button").first.click()
+    page.click("#demo")
+    page.wait_for_selector(".plane")
+    assert page.inner_text("#speed")=="60 km/h"
+    page.reload()
+    page.wait_for_selector("text=Fågelvägen")
+    assert page.input_value("#from")=="Malmö"
     browser.close()

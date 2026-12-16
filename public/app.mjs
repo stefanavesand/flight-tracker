@@ -10,6 +10,74 @@ const track=L.polyline([],{color:'#ffdc85',weight:4}).addTo(map)
 const plane=L.marker([0,0],{icon:L.divIcon({className:'plane',html:'<div>✈</div>',iconSize:[36,36]})})
 let airports,path=[],timer,watch,session=0
 
+
+let land=false, towns, names, selected=[]
+const normalize=s=>s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+const closeChoices=()=>$('choices').replaceChildren()
+function chooseMode(useLand){
+  land=useLand
+  closeChoices()
+  $('plan').classList.toggle('land',land)
+  $('land').setAttribute('aria-pressed',String(land))
+  $('flight').setAttribute('aria-pressed',String(!land))
+  let values
+  try{values=localStorage.getItem('aloft-route')?.split(',')}catch{}
+  let saved
+  try{saved=JSON.parse(localStorage.getItem('aloft-towns'))}catch{}
+  selected=['Stockholm','Uppsala'].map((name,i)=>{
+    const row=saved?.[i]
+    return (row&&towns.find(t=>t.every((v,k)=>v===row[k])))||towns.find(t=>t[0]===name&&t[1]==='SE')
+  })
+  fields.forEach((f,i)=>{
+    f.maxLength=land?100:3
+    if(land)f.removeAttribute('list')
+    else f.setAttribute('list','ports')
+    f.value=land?selected[i][0]:values?.[i]||['ARN','BCN'][i]
+  })
+  reset()
+}
+function searchTown(f,i){
+  const q=normalize(f.value)
+  closeChoices()
+  selected[i]=null
+  if(q){
+    const hits=[]
+    for(let k=0;k<names.length;k++)if(names[k].startsWith(q))hits.push(towns[k])
+    const exact=hits.filter(t=>t[0].toLowerCase()===f.value.trim().toLowerCase())
+    if(exact.length===1)selected[i]=exact[0]
+    const results=[...new Set([...exact,...hits])].slice(0,6)
+    for(const town of results){
+      const button=document.createElement('button')
+      button.textContent=town[0]+' · '+town[1]+'   ('+town[2].toFixed(2)+', '+town[3].toFixed(2)+')'
+      button.onclick=()=>{
+        selected[i]=town
+        f.value=town[0]
+        closeChoices()
+        reset()
+      }
+      $('choices').append(button)
+    }
+  }
+  reset()
+}
+const nearby=L.layerGroup().addTo(map)
+function drawTowns(){
+  nearby.clearLayers()
+  if(!land||!path.length||map.getZoom()<7)return
+  const bounds=map.getBounds()
+  const pixels=selected.map(t=>map.latLngToContainerPoint(t.slice(2)))
+  for(const [name,,lat,lon] of towns){
+    if(lat<bounds.getSouth()||lat>bounds.getNorth()||lon<bounds.getWest()||lon>bounds.getEast())continue
+    const px=map.latLngToContainerPoint([lat,lon])
+    if(px.y<55||pixels.some(p=>Math.abs(p.x-px.x)<105&&Math.abs(p.y-px.y)<50))continue
+    pixels.push(px)
+    L.circleMarker([lat,lon],{radius:2,color:'#9ec6d8',interactive:false})
+      .bindTooltip(Object.assign(document.createElement('span'),{textContent:name}),
+        {permanent:true,direction:'top',className:'town'}).addTo(nearby)
+    if(pixels.length>=20)break
+  }
+}
+map.on('moveend',drawTowns)
 function reset(){
   session++
   clearInterval(timer)
@@ -20,21 +88,37 @@ function reset(){
   track.setLatLngs([])
   plane.remove()
   layers.clearLayers()
+  nearby.clearLayers()
   $('speed').textContent=$('alt').textContent=$('left').textContent='–'
-  const codes=fields.map(f=>f.value.trim().toUpperCase())
+  const codes=fields.map(f=>land?f.value:f.value.trim().toUpperCase())
   const points=codes.map((code,i)=>{
+    if(land){
+      fields[i].nextElementSibling.textContent=selected[i]?.[1]||'Välj ort'
+      return selected[i]?.slice(2)
+    }
     const port=airports[code]
     fields[i].nextElementSibling.textContent=port?.[2]||'Okänd kod'
     return port?.slice(0,2)
   })
   path=[]
-  if(points.includes(undefined)||codes[0]===codes[1])return say('Välj två olika flygplatser')
+  $('info').textContent=land?'Ange två orter. Den streckade linjen visar fågelvägen.':'Ange två flygplatskoder.'
+  if(points.includes(undefined)||distance(...points)<0.001)return say(land?'Välj två olika orter':'Välj två olika flygplatser')
   path=route(...points)
   const line=L.polyline(path,{dashArray:'5 7',color:'#87f3de'}).addTo(layers)
-  map.fitBounds(line.getBounds(),{padding:[48,55],maxZoom:7})
+  map.fitBounds(line.getBounds(),{padding:[48,55],maxZoom:land?10:7})
   codes.forEach((code,i)=>L.circleMarker(path[i*120],{radius:5,color:'white',fillOpacity:1})
-    .bindTooltip(code,{permanent:true,direction:'top'}).addTo(layers))
+    .bindTooltip(Object.assign(document.createElement('span'),{textContent:code}),{permanent:true,direction:'top'}).addTo(layers))
   $('left').textContent=metric(distance(...points),'km')
+  if(land){
+    drawTowns()
+    say('Fågelvägen')
+    try{
+      localStorage.setItem('aloft-towns',JSON.stringify(selected))
+      localStorage.setItem('aloft-mode','land')
+    }catch{}
+    return
+  }
+  try{localStorage.setItem('aloft-mode','flight')}catch{}
   say('Planerad rutt')
   $('info').textContent='Välj live för telefonens position eller simulera resan på en minut.'
   try{localStorage.setItem('aloft-route',codes.join(','))}catch{}
@@ -45,10 +129,10 @@ function update(p,heading,speed,alt){
   track.addLatLng(p)
   plane.setLatLng(p).addTo(map)
   const icon=plane.getElement().firstChild
-  icon.textContent=Number.isFinite(heading)?'✈':'●'
+  icon.textContent=land?'●':Number.isFinite(heading)?'✈':'●'
   icon.style.transform='rotate('+((heading??90)-90)+'deg)'
   if(!map.getBounds().contains(p))map.panTo(p)
-  $('left').textContent=metric(distance(p,path.at(-1)),'km')
+  $('left').textContent=distance(p,path.at(-1))<1?metric(distance(p,path.at(-1))*1000,'m'):metric(distance(p,path.at(-1)),'km')
   $('speed').textContent=metric(speed,'km/h')
   $('alt').textContent=metric(alt,'m')
 }
@@ -61,10 +145,11 @@ function start(live){
   if(!live){
     let i=0
     $('info').textContent='Simulerad fart och höjd. Den gula linjen visar den avverkade sträckan.'
-    say('Simulering')
+    if(land)$('info').textContent='Simulerad resa i 60 km/h, uppspelad på en minut längs fågelvägen.'
+    say(land?'Simulering · land':'Simulering')
     timer=setInterval(()=>{
       const k=Math.min(1,i/15,(120-i)/15)
-      update(path[i],bearing(path[Math.min(i,119)],path[Math.min(120,i+1)]),850*k,10800*k)
+      update(path[i],bearing(path[Math.min(i,119)],path[Math.min(120,i+1)]),land?(i===120?0:60):850*k,land?null:10800*k)
       if(i++===120){clearInterval(timer);say('Simulering klar')}
     },500)
     return
@@ -83,25 +168,33 @@ function start(live){
   {enableHighAccuracy:true,maximumAge:0,timeout:300000})
 }
 async function init(){
-  const [data,world]=await Promise.all(['airports.json','world.json'].map(async url=>(await fetch(url)).json()))
+  const [data,world,places]=await Promise.all(['airports.json','world.json','towns.json'].map(async url=>(await fetch(url)).json()))
   airports=data
+  towns=places
+  names=towns.map(t=>normalize(t[0]))
+  $('land').onclick=()=>chooseMode(true)
+  $('flight').onclick=()=>chooseMode(false)
+  document.addEventListener('click',e=>{if(!fields.includes(e.target))closeChoices()})
   L.geoJSON(world,{interactive:false,style:{color:'#528293',weight:.8,fillColor:'#235264',fillOpacity:1}}).addTo(map)
   const codes=Object.keys(data).sort()
   fields.forEach((field,i)=>{
     try{field.value=localStorage.getItem('aloft-route')?.split(',')[i]||field.value}catch{}
-    field.onfocus=()=>field.select()
+    field.onfocus=()=>{closeChoices();field.select()}
     field.oninput=()=>{
+      if(land)return searchTown(field,i)
       const q=field.value.toUpperCase()
       $('ports').replaceChildren(...codes.filter(c=>c.startsWith(q)||data[c][2].toUpperCase().startsWith(q)).slice(0,20).map(c=>new Option(data[c][2],c)))
       reset()
     }
   })
-  $('swap').onclick=()=>{[fields[0].value,fields[1].value]=[fields[1].value,fields[0].value];reset()}
-  $('plan').onsubmit=e=>e.preventDefault()
+  $('swap').onclick=()=>{selected.reverse();[fields[0].value,fields[1].value]=[fields[1].value,fields[0].value];reset()}
+  $('plan').onsubmit=e=>{e.preventDefault();closeChoices();document.activeElement.blur()}
   $('gps').onclick=()=>start(true)
   $('demo').onclick=()=>start(false)
   $('stop').onclick=reset
-  reset()
+  let savedLand=false
+  try{savedLand=localStorage.getItem('aloft-mode')==='land'}catch{}
+  chooseMode(savedLand)
 }
 init().catch(e=>{console.error(e);say('Kunde inte läsa kartan. Ladda om online.')})
 async function cacheApp(){

@@ -17,18 +17,29 @@ article{margin:12px 0;text-align:center}article div{flex:1}strong{display:block;
 .plane{font:32px/36px system-ui;color:#ffda80;text-align:center;text-shadow:0 2px 6px black}
 .leaflet-tooltip{background:#061727;color:white;border:0;font-weight:bold}
 p{font-size:14px;color:#abc6d9}#stop{width:100%}[hidden]{display:none}
+
+.leaflet-tooltip.town{background:none;color:#b5d3e2;font-weight:400;text-shadow:0 1px 3px #001}@media(max-width:440px){header{margin-bottom:12px}#map{height:36svh}}
+nav{display:flex;margin-bottom:10px;background:#102c43;border-radius:14px;padding:4px}
+nav button{flex:1;background:none;color:#aac0d1;padding:10px}
+nav [aria-pressed=true]{background:#29516a;color:white}
+.land input{font-size:19px;text-transform:none;padding:7px 0}
+#choices{position:absolute;z-index:1100;left:0;right:0;box-shadow:0 12px 24px #0007}
+#choices button{display:block;text-align:left;width:100%;border-radius:0;border-bottom:1px solid #335062;padding:11px}
+#choices button:last-child{border-radius:0 0 14px 14px}
+a{color:inherit}
 </style>
 <header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header>
-<form id=plan>
+<nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
+<div style="position:relative"><form id=plan>
 <label>Från<input id=from aria-label=Från list=ports value=ARN maxlength=3 autocomplete=off><span></span></label>
 <button type=button id=swap aria-label="Byt riktning">⇄</button>
 <label>Till<input id=to aria-label=Till list=ports value=BCN maxlength=3 autocomplete=off><span></span></label>
-</form>
+</form><div id=choices></div></div>
 <datalist id=ports></datalist>
 <div id=map><div id=state role=status>Läser karta…</div></div>
 <article><div><small>Kvar</small><strong id=left>–</strong></div><div><small>Fart</small><strong id=speed>–</strong></div><div><small>Höjd</small><strong id=alt>–</strong></div></article>
 <footer id=actions><button id=gps>Spåra live</button><button id=demo>Simulera</button></footer>
 <button hidden id=stop>Avsluta</button>
 <p id=info>Ange flygplatsens IATA-kod. Din position stannar på enheten.</p>
-<small>Översiktskarta · Natural Earth &amp; OurAirports · Endast för passagerare</small>
+<small>Översiktskarta · Natural Earth &amp; OurAirports · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, ortsurval) · Endast för passagerare</small>
 <script src=leaflet.js></script><script type=module src=app.mjs></script></html>
