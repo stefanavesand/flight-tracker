@@ -36,3 +36,7 @@ assert.equal(delta(1,359),2)
 assert.equal(delta(359,1),-2)
 assert.equal(around(bands,[0,0],2,{}).length,0)
 assert.equal(around(bands,[0,0],10,{}).length,3)
+import {targets} from './public/window.mjs'
+assert.deepEqual(targets([],0),[])
+assert.deepEqual(targets([{angle:210},{angle:311}],0),[{angle:311}])
+assert.deepEqual(targets([{angle:2},{angle:140}],357),[{angle:2}])

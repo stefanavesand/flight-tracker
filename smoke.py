@@ -77,13 +77,23 @@ with sync_playwright() as p:
       const data=await (await cache.match((await cache.keys())[0])).json()
       const [,lat,lon]=JSON.parse(Object.keys(data)[0])
       navigator.geolocation.watchPosition=ok=>{
-        ok({coords:{latitude:lat-0.005,longitude:lon,accuracy:4},timestamp:Date.now()})
+        window.fixPosition=age=>ok({coords:{latitude:lat-0.005,longitude:lon,accuracy:4,speed:0},timestamp:Date.now()-age})
+        window.fixPosition(0)
         return 12
       }
     }""")
     page.click('#openWindow')
     page.wait_for_function("document.querySelector('#lens').videoWidth>0")
+    page.wait_for_selector('#aim')
     assert 'Kompass' in page.inner_text('#hint')
+    page.click('#aim')
+    page.wait_for_selector('#markers button')
+    page.uncheck('#manual')
+    page.evaluate('window.fixPosition(45000)')
+    page.evaluate("window.dispatchEvent(Object.assign(new Event('deviceorientation'),{webkitCompassHeading:359,beta:15,gamma:0}))")
+    page.wait_for_selector('#markers .edge')
+    assert 'Senast kända' in page.inner_text('#hint')
+    page.evaluate('window.fixPosition(0)')
     page.evaluate("""() => {
       window.stream=document.querySelector('#lens').srcObject
       window.dispatchEvent(Object.assign(new Event('deviceorientation'),{webkitCompassHeading:359,beta:90,gamma:0}))

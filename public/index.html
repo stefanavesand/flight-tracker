@@ -73,11 +73,15 @@ dialog a{color:#86ead6}
 #openWindow{width:100%;margin-top:10px;border:1px solid #37746e}
 #windowView{width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border-radius:0;background:#081727}
 #lens,.glass{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.glass{display:flex;flex-direction:column;background:linear-gradient(#041325e6,transparent 28%,transparent 65%,#041325ed);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.glass{z-index:2;isolation:isolate;display:flex;flex-direction:column;background:linear-gradient(#041325e6,transparent 28%,transparent 65%,#041325ed);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .glass header,#strip,#settings{margin:0;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
 #strip{margin:0 16px;background:#041325cb;border-radius:14px;font-variant-numeric:tabular-nums}
 #azimuth{font-size:20px;color:#75ecd1}
-#markers{position:relative;flex:1}
+#markers{position:relative;flex:1 0 64px;z-index:1}
+#markers button.edge{border-color:#ffdb88;color:#ffdb88}
+#nearbyCount{font-size:13px;color:#75ecd1}
+#settings{padding:9px 0;gap:4px;flex-wrap:wrap}
+@media(max-height:680px){#controls>small{display:none}.glass header,#strip{padding:5px 12px}}
 #markers button{position:absolute;transform:translate(-50%,-50%);border:1px solid #83edd5;background:#071a2deb;max-width:150px;padding:7px 10px;box-shadow:0 3px 14px #0005}
 #markers b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #markers small{color:white}
@@ -117,8 +121,8 @@ dialog a{color:#86ead6}
 <small id=videoError hidden>Kameran är inte tillgänglig. Kontrollera behörigheten i Safari.</small>
 <div id=markers></div>
 <div id=controls>
-<div id=hint></div>
-<div id=settings><small id=fix></small>
+<div id=hint></div><button hidden id=aim>Visa plats i manuellt läge</button>
+<div id=settings><small id=fix></small><b id=nearbyCount></b>
 <select id=radius aria-label="Räckvidd"><option value=2>2 km</option><option value=10>10 km</option><option value=30>30 km</option><option value=100>100 km</option><option value=200>200 km</option></select></div>
 <label><input type=checkbox id=manual> Manuell riktning</label>
 <input id=direction type=range min=0 max=359 value=0 aria-label="Riktning i grader" hidden>
