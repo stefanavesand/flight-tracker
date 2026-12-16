@@ -41,4 +41,25 @@ with sync_playwright() as p:
     page.reload()
     page.wait_for_selector("text=Fågelvägen")
     assert page.input_value("#from")=="Malmö"
+    # Seed a single offline article using the same route and place identifiers.
+    page.evaluate("""async () => {
+      const {indexPlaces,ahead}=await import('./coming.mjs')
+      const {distance,bearing}=await import('./geo.mjs')
+      const {keyFor}=await import('./guide.mjs')
+      const [towns,sights]=await Promise.all(['towns','sights'].map(async n=>(await fetch(n+'.json')).json()))
+      const [a,b]=JSON.parse(localStorage['aloft-towns']).map(row=>row.slice(2))
+      const [hit]=ahead(indexPlaces(towns,sights),a,bearing(a,b),true,distance(a,b))
+      const key=new URL('./saved-guide',location.href).href+'?route='+encodeURIComponent(JSON.stringify([true,a,b]))
+      const cache=await caches.open('aloft-guides-1')
+      await cache.put(key,new Response(JSON.stringify({[keyFor(hit)]:{
+        title:hit.name,name:hit.name,lang:'sv',text:'Offlineartikel',url:'https://sv.wikipedia.org/?curid=1'
+      }})))
+    }""")
+    page.reload()
+    page.locator('#places button:has(.read)').first.click()
+    assert page.inner_text('#pages p')=='Offlineartikel'
+    page.get_by_text('Visa på kartan',exact=True).click()
+    page.wait_for_selector('.selected-place')
+    page.locator('.article-pin').click()
+    assert page.inner_text('#pages p')=='Offlineartikel'
     browser.close()

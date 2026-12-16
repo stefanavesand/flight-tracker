@@ -85,9 +85,49 @@ let guideKey,books={},busy=false
 const guideURL=new URL('./saved-guide',location.href).href
 const guideCache=()=>caches.open('aloft-guides-1')
 const report=text=>$('guideStatus').textContent=text
+const articles=L.layerGroup().addTo(map)
+function articlePosition(key){
+  const [,lat,lon]=JSON.parse(key)
+  return [lat,lon+360*Math.round((path[0][1]-lon)/360)]
+}
+function locate(point,name){
+  $('reader').close()
+  map.panTo(point,{animate:false})
+  clearTimeout(focusTimer)
+  focusLayer.clearLayers()
+  L.circleMarker(point,{radius:15,color:'#ffdb88',fillOpacity:.2,interactive:false})
+    .bindTooltip(Object.assign(document.createElement('span'),{textContent:name}),
+      {permanent:true,direction:'top',className:'selected-place'}).addTo(focusLayer)
+  focusTimer=setTimeout(()=>focusLayer.clearLayers(),6000)
+  $('map').scrollIntoView({block:'center'})
+}
+function drawArticles(){
+  articles.clearLayers()
+  const groups=[]
+  for(const [key,book] of Object.entries(books)){
+    const point=articlePosition(key)
+    const pixel=map.latLngToLayerPoint(point)
+    const group=groups.find(g=>g.pixel.distanceTo(pixel)<40)
+    if(group)group.items.push(book)
+    else groups.push({pixel,point,items:[book]})
+  }
+  for(const {point,items} of groups){
+    const single=items.length===1
+    const title=single?'Läs om '+items[0].name:items.length+' artiklar i området'
+    const icon=L.divIcon({className:'article-pin',iconSize:[40,40],
+      html:single?'<span>W</span>':'<span>'+items.length+'</span>'})
+    const marker=L.marker(point,{icon,title,zIndexOffset:800}).addTo(articles)
+    marker.getElement().setAttribute('aria-label',title)
+    marker.on('click',()=>single?openGuide(items[0]):openGuide(null,items))
+  }
+}
+map.on('zoomend',drawArticles)
+
 function showBooks(){
+  drawArticles()
   const rows=Object.values(books)
   $('readGuide').hidden=!rows.length
+  $("pinHint").hidden=!rows.length
   $('saveGuide').disabled=busy
   $('saveGuide').textContent=rows.length?'Uppdatera':'Spara reseguide'
   report(rows.length?rows.length+' artiklar · '+rows.filter(b=>b.image).length+' bilder sparade offline':'Spara upp till 30 platser före avresa.')
@@ -112,7 +152,7 @@ function link(text,href){
   a.textContent=text
   return a
 }
-function openGuide(book){
+function openGuide(book,items=Object.values(books)){
   const body=$('pages')
   body.replaceChildren()
   if(book){
@@ -121,7 +161,12 @@ function openGuide(book){
     back.onclick=()=>openGuide()
     const title=document.createElement('h2')
     title.textContent=book.title
-    body.append(back,title)
+    const key=Object.keys(books).find(k=>books[k]===book)
+    const show=document.createElement('button')
+    show.textContent='Visa på kartan'
+    const point=articlePosition(key)
+    show.onclick=()=>locate(point,book.name)
+    body.append(back,title,show)
     if(book.image){
       const img=new Image()
       img.src=book.image
@@ -136,7 +181,7 @@ function openGuide(book){
     body.append(p,link('Wikipedia ('+book.lang+') · författare och historik',book.url+'&action=history'),' · ',
       link('CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'),' · utdrag')
   }else{
-    for(const b of Object.values(books)){
+    for(const b of items){
       const button=document.createElement('button')
       button.textContent=b.name+' · '+b.lang.toUpperCase()
       button.onclick=()=>openGuide(b)
@@ -196,8 +241,10 @@ function showFeed(p,heading,speed,step,waiting=false){
   if(!hits.length)list.textContent=left<.05?'Vid målet':'Inga platser framför dig i detta urval.'
   for(const hit of hits){
     const point=[hit.point[0],hit.point[1]+360*Math.round((p[1]-hit.point[1])/360)]
-    const marker=L.circleMarker(point,{radius:5,color:'#ffdb88',weight:2,fillColor:'#102c43',fillOpacity:1})
-      .bindTooltip(Object.assign(document.createElement('span'),{textContent:hit.name})).addTo(pins)
+    const book=books[keyFor(hit)]
+    if(!book)L.circleMarker(point,{radius:6,color:'#ffdb88',weight:2,fillColor:'#102c43',fillOpacity:1})
+      .bindTooltip(Object.assign(document.createElement('span'),{textContent:hit.name}))
+      .on('click',()=>locate(point,hit.name)).addTo(pins)
     const row=document.createElement('button')
     const title=document.createElement('span')
     const detail=document.createElement('small')
@@ -208,25 +255,16 @@ function showFeed(p,heading,speed,step,waiting=false){
     const eta=seconds==null?'':seconds<60?' · ~'+Math.ceil(seconds)+' s':' · ~'+Math.round(seconds/60)+' min'
     detail.textContent=hit.label+' · '+(hit.along<1?Math.round(hit.along*1000)+' m':hit.along.toFixed(1)+' km')+eta
     row.append(title,side,detail)
-    row.onclick=()=>{
-      map.panTo(point,{animate:false})
-      clearTimeout(focusTimer)
-      focusLayer.clearLayers()
-      L.circleMarker(point,{radius:9,color:'#ffdb88',fillOpacity:.25})
-        .bindTooltip(Object.assign(document.createElement('span'),{textContent:hit.name}),
-          {permanent:true,className:'selected-place'}).addTo(focusLayer)
-      focusTimer=setTimeout(()=>focusLayer.clearLayers(),6000)
-      $('map').scrollIntoView({block:'center'})
+    if(book){
+      const read=document.createElement('span')
+      read.className='read'
+      read.textContent='Läs artikel ›'
+      row.append(read)
+      row.onclick=()=>openGuide(book)
+    }else{
+      row.onclick=()=>locate(point,hit.name)
     }
     list.append(row)
-    const book=books[keyFor(hit)]
-    if(book){
-      const read=document.createElement('button')
-      read.className='read'
-      read.textContent='Läs om '+hit.name+' ›'
-      read.onclick=()=>openGuide(book)
-      list.append(read)
-    }
   }
 }
 $('side').onchange=()=>{if(frame)showFeed(...frame)}
@@ -235,6 +273,7 @@ function reset(){
   clearFeed()
   guideKey=null
   books={}
+  articles.clearLayers()
   $('guide').hidden=true
   session++
   document.body.classList.remove('active')

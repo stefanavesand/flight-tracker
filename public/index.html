@@ -61,7 +61,10 @@ dialog p{font-size:17px;line-height:1.55;color:white}
 dialog a{color:#86ead6}
 #pages button{width:100%;text-align:left;margin:3px 0}
 #reader header{position:sticky;top:-15px;background:#102c43;padding:8px 0;margin:0}
-#places button.read{display:block;color:#75ecd1;font-size:14px;border:0;padding:0 0 14px}
+#places .read{grid-column:1/3;color:#75ecd1;font-size:14px}
+.article-pin{display:grid;place-items:center}
+.article-pin span{background:#75ecd1;color:#062338;font:bold 16px/26px Georgia;text-align:center;width:30px;border:2px solid #08243a;border-radius:50%;box-shadow:0 2px 6px #0019}
+#pages button{margin-bottom:10px}
 </style>
 <header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div id=version style="justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
 <nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
@@ -81,14 +84,14 @@ dialog a{color:#86ead6}
 <footer id=actions><button id=gps>Spåra live</button><button id=demo>Simulera</button></footer>
 <button hidden id=stop>Avsluta</button>
 <section id=guide hidden><b>Wikipedia · reseguide</b>
-<small id=guideStatus role=status></small>
+<small id=pinHint hidden>W öppnar en artikel. Siffror visar flera artiklar i området.</small><small id=guideStatus role=status></small>
 <button id=saveGuide>Spara reseguide</button> <button id=readGuide hidden>Läs guiden</button>
 <small style="display:block">Vid hämtning skickas platsnamn till Wikimedia. Texter och tillgängliga bilder sparas på enheten.</small></section>
 <dialog id=reader aria-label="Reseguide"><header>ALOFT<button onclick="this.closest('dialog').close()">Stäng</button></header><div id=pages></div></dialog>
 <section id=upcoming hidden>
 <header><b>På väg förbi</b><select id=side aria-label="Sida"><option value=all>Alla sidor</option><option value=left>Vänster</option><option value=right>Höger</option></select></header>
 <small id=basis></small><div id=places></div>
-<small>Avstånd längs kursen till närmaste passage. Tryck på en plats för att se den på kartan.</small>
+<small>Avstånd längs kursen till närmaste passage. Tryck på raden för att läsa en sparad artikel eller visa platsen på kartan.</small>
 </section>
 <p id=info>Ange flygplatsens IATA-kod. Din position stannar på enheten.</p>
 <small>Översiktskarta · Natural Earth &amp; OurAirports · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, orter och sevärdheter) · Endast för passagerare</small>
