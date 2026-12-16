@@ -65,6 +65,11 @@ dialog a{color:#86ead6}
 .article-pin{display:grid;place-items:center}
 .article-pin span{background:#75ecd1;color:#062338;font:bold 16px/26px Georgia;text-align:center;width:30px;border:2px solid #08243a;border-radius:50%;box-shadow:0 2px 6px #0019}
 #pages button{margin-bottom:10px}
+
+#detail{position:absolute;z-index:500;bottom:12px;left:12px;background:#061727ee;padding:10px;font-size:14px}
+#legend{font-size:12px;text-align:center;color:#b9d1e1}
+#legend span{color:#efbf86}
+#legend b{color:#5bb7dc}
 </style>
 <header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div id=version style="justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
 <nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
@@ -74,7 +79,8 @@ dialog a{color:#86ead6}
 <label>Till<input id=to aria-label=Till list=ports value=BCN maxlength=3 autocomplete=off><span></span></label>
 </form><div id=choices></div></div>
 <datalist id=ports></datalist>
-<div id=routeTitle hidden></div><div id=map><div id=state role=status>Läser karta…</div></div>
+<div id=routeTitle hidden></div><div id=map><div id=state role=status>Läser karta…</div><button id=detail>Detaljkarta</button></div>
+<div id=legend hidden><span>━ Väg</span>　┄ Järnväg　<b>━ Vattendrag</b>　▰ Tätort</div>
 <section id=trip>
 <header><b id=phase>Planering</b><b id=pct>0 %</b></header>
 <progress aria-label="Resans framsteg" id=progress max=100 value=0></progress>
@@ -94,5 +100,5 @@ dialog a{color:#86ead6}
 <small>Avstånd längs kursen till närmaste passage. Tryck på raden för att läsa en sparad artikel eller visa platsen på kartan.</small>
 </section>
 <p id=info>Ange flygplatsens IATA-kod. Din position stannar på enheten.</p>
-<small>Översiktskarta · Natural Earth &amp; OurAirports · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, orter och sevärdheter) · Endast för passagerare</small>
+<small>Regionkarta · Natural Earth 1:10m &amp; OurAirports · <a href="https://www.geonames.org/">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, orter och sevärdheter) · Endast för passagerare</small>
 <script src=leaflet.js></script><script type=module src=app.mjs></script></html>

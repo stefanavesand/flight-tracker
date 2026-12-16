@@ -31,6 +31,15 @@ with sync_playwright() as p:
     page.click('#swap')
     assert page.input_value('#from')=='BCN'
     page.click("#land")
+    page.wait_for_selector('#legend')
+    page.click('#detail')
+    page.wait_for_function("document.querySelector('#detail').textContent==='Hela rutten'")
+    assert page.evaluate("""() => {
+      const canvas=document.querySelector('.leaflet-atlas-pane canvas')
+      const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+      return new Set(new Uint32Array(pixels.buffer)).size>10
+    }""")
+    page.click('#detail')
     page.fill("#from","Malmö")
     page.locator("#choices button").first.click()
     page.fill("#to","Lund")

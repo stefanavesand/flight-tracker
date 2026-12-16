@@ -1,3 +1,4 @@
+import {attachAtlas} from './atlas.mjs'
 import {keyFor,stops,download} from './guide.mjs'
 import {ahead,indexPlaces} from './coming.mjs'
 import {progress,remainingMinutes,phase,verticalRate} from './trip.mjs'
@@ -6,7 +7,7 @@ const $=id=>document.getElementById(id)
 const say=text=>$('state').textContent=text
 const metric=(n,u)=>Number.isFinite(n)?Math.round(n)+' '+u:'–'
 const fields=[$('from'),$('to')]
-const map=L.map('map',{preferCanvas:true,zoomControl:false,minZoom:1,maxZoom:10}).setView([50,10],3)
+const map=L.map('map',{preferCanvas:true,zoomControl:false,minZoom:1,maxZoom:12}).setView([50,10],3)
 L.control.zoom({position:'bottomright'}).addTo(map)
 const layers=L.layerGroup().addTo(map)
 const track=L.polyline([],{color:'#ffdc85',weight:4}).addTo(map)
@@ -66,9 +67,9 @@ function searchTown(f,i){
 const nearby=L.layerGroup().addTo(map)
 function drawTowns(){
   nearby.clearLayers()
-  if(!land||!path.length||map.getZoom()<7)return
+  if(!path.length||map.getZoom()<7)return
   const bounds=map.getBounds()
-  const pixels=selected.map(t=>map.latLngToContainerPoint(t.slice(2)))
+  const pixels=[path[0],path.at(-1)].map(p=>map.latLngToContainerPoint(p))
   for(const [name,,lat,lon] of towns){
     if(lat<bounds.getSouth()||lat>bounds.getNorth()||lon<bounds.getWest()||lon>bounds.getEast())continue
     const px=map.latLngToContainerPoint([lat,lon])
@@ -269,7 +270,10 @@ function showFeed(p,heading,speed,step,waiting=false){
 }
 $('side').onchange=()=>{if(frame)showFeed(...frame)}
 
+let follow=false
+map.on('dragstart',()=>{follow=false})
 function reset(){
+  follow=false
   clearFeed()
   guideKey=null
   books={}
@@ -359,13 +363,21 @@ function update(p,heading,speed,alt,rate,step){
   const icon=plane.getElement().firstChild
   icon.textContent=land?'●':Number.isFinite(heading)?'✈':'●'
   icon.style.transform='rotate('+((heading??90)-90)+'deg)'
-  if(!focusLayer.getLayers().length&&!map.getBounds().contains(p))map.panTo(p)
+  if(!focusLayer.getLayers().length){
+    if(follow&&!map.getBounds().pad(-.22).contains(p))map.panTo(p,{animate:false})
+    else if(!map.getBounds().contains(p))map.panTo(p)
+  }
   $('left').textContent=distance(p,path.at(-1))<1?metric(distance(p,path.at(-1))*1000,'m'):metric(distance(p,path.at(-1)),'km')
   $('speed').textContent=metric(speed,'km/h')
   $('alt').textContent=metric(alt,'m')
 }
 function start(live){
+  const wasDetailed=follow
   reset()
+  if(wasDetailed&&path.length){
+    follow=true
+    map.setView(path[0],10,{animate:false})
+  }
   if(!path.length)return
   document.body.classList.add('active')
   $('routeTitle').textContent=fields.map(f=>f.value).join('   →   ')
@@ -415,7 +427,10 @@ async function init(){
   $('land').onclick=()=>chooseMode(true)
   $('flight').onclick=()=>chooseMode(false)
   document.addEventListener('click',e=>{if(!fields.includes(e.target))closeChoices()})
-  L.geoJSON(world,{interactive:false,style:{color:'#528293',weight:.8,fillColor:'#235264',fillOpacity:1}}).addTo(map)
+  map.createPane('overview').style.zIndex=300
+  L.geoJSON(world,{pane:'overview',interactive:false,style:{color:'#528293',weight:.8,fillColor:'#235264',fillOpacity:1}}).addTo(map)
+  fetch('atlas.bin').then(r=>r.arrayBuffer()).then(buf=>attachAtlas(map,buf))
+    .catch(()=>{$('detail').textContent='Detaljkartan saknas. Öppna online igen.'})
   const codes=Object.keys(data).sort()
   fields.forEach((field,i)=>{
     try{field.value=localStorage.getItem('aloft-route')?.split(',')[i]||field.value}catch{}
@@ -427,6 +442,14 @@ async function init(){
       reset()
     }
   })
+  $('detail').onclick=()=>{
+    if(!path.length)return
+    const mid=map.hasLayer(plane)?plane.getLatLng():path[60]
+    follow=map.getZoom()<9
+    if(!follow)map.fitBounds(L.latLngBounds(path),{padding:[40,45],maxZoom:8})
+    else map.setView(mid,10,{animate:false})
+  }
+  map.on('zoomend',()=>{$('detail').textContent=map.getZoom()>=9?'Hela rutten':'Detaljkarta'})
   $('swap').onclick=()=>{selected.reverse();[fields[0].value,fields[1].value]=[fields[1].value,fields[0].value];reset()}
   $('plan').onsubmit=e=>{e.preventDefault();closeChoices();document.activeElement.blur()}
   $('gps').onclick=()=>start(true)
