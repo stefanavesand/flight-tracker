@@ -1,3 +1,4 @@
+import {keyFor,stops,download} from './guide.mjs'
 import {ahead,indexPlaces} from './coming.mjs'
 import {progress,remainingMinutes,phase,verticalRate} from './trip.mjs'
 import {distance,bearing,route} from './geo.mjs'
@@ -80,6 +81,95 @@ function drawTowns(){
   }
 }
 map.on('moveend',drawTowns)
+let guideKey,books={},busy=false
+const guideURL=new URL('./saved-guide',location.href).href
+const guideCache=()=>caches.open('aloft-guides-1')
+const report=text=>$('guideStatus').textContent=text
+function showBooks(){
+  const rows=Object.values(books)
+  $('readGuide').hidden=!rows.length
+  $('saveGuide').disabled=busy
+  $('saveGuide').textContent=rows.length?'Uppdatera':'Spara reseguide'
+  report(rows.length?rows.length+' artiklar · '+rows.filter(b=>b.image).length+' bilder sparade offline':'Spara upp till 30 platser före avresa.')
+}
+async function loadBooks(){
+  const key=guideKey
+  try{
+    const cached=await (await guideCache()).match(key)
+    if(key!==guideKey||!cached)return
+    const saved=await cached.json()
+    if(key!==guideKey||busy)return
+    books=saved
+    showBooks()
+    if(frame)showFeed(...frame)
+  }catch{report('Lokal lagring är inte tillgänglig.')}
+}
+function link(text,href){
+  const a=document.createElement('a')
+  a.href=href
+  a.target='_blank'
+  a.rel='noopener noreferrer'
+  a.textContent=text
+  return a
+}
+function openGuide(book){
+  const body=$('pages')
+  body.replaceChildren()
+  if(book){
+    const back=document.createElement('button')
+    back.textContent='‹ Alla artiklar'
+    back.onclick=()=>openGuide()
+    const title=document.createElement('h2')
+    title.textContent=book.title
+    body.append(back,title)
+    if(book.image){
+      const img=new Image()
+      img.src=book.image
+      img.alt=book.title
+      const c=book.credit
+      const credit=document.createElement('small')
+      credit.append(link(c.artist,c.url),' · ',c.terms?link(c.license,c.terms):c.license)
+      body.append(img,credit)
+    }
+    const p=document.createElement('p')
+    p.textContent=book.text
+    body.append(p,link('Wikipedia ('+book.lang+') · författare och historik',book.url+'&action=history'),' · ',
+      link('CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'),' · utdrag')
+  }else{
+    for(const b of Object.values(books)){
+      const button=document.createElement('button')
+      button.textContent=b.name+' · '+b.lang.toUpperCase()
+      button.onclick=()=>openGuide(b)
+      body.append(button)
+    }
+  }
+  if(!$('reader').open)$('reader').showModal()
+  $('reader').scrollTop=0
+}
+$('readGuide').onclick=()=>openGuide()
+$('saveGuide').onclick=async()=>{
+  const key=guideKey
+  if(!key||busy)return
+  busy=true
+  $('saveGuide').disabled=true
+  try{
+    const list=stops(path,bands,land)
+    if(!list.length)throw Error('Inga platser längs rutten.')
+    const saved=await download(list,books,text=>{if(key===guideKey)report(text)})
+    await (await guideCache()).put(key,new Response(JSON.stringify(saved)))
+    if(key===guideKey){
+      books=saved
+      showBooks()
+      if(frame)showFeed(...frame)
+    }
+  }catch(e){if(key===guideKey)report(e.name==='QuotaExceededError'?'Otillräckligt lagringsutrymme.':e.message)}
+  finally{
+    busy=false
+    $('saveGuide').disabled=false
+    if(key!==guideKey&&guideKey)loadBooks()
+  }
+}
+
 const pins=L.layerGroup().addTo(map)
 const focusLayer=L.layerGroup().addTo(map)
 let bands,frame,focusTimer
@@ -129,12 +219,23 @@ function showFeed(p,heading,speed,step,waiting=false){
       $('map').scrollIntoView({block:'center'})
     }
     list.append(row)
+    const book=books[keyFor(hit)]
+    if(book){
+      const read=document.createElement('button')
+      read.className='read'
+      read.textContent='Läs om '+hit.name+' ›'
+      read.onclick=()=>openGuide(book)
+      list.append(read)
+    }
   }
 }
 $('side').onchange=()=>{if(frame)showFeed(...frame)}
 
 function reset(){
   clearFeed()
+  guideKey=null
+  books={}
+  $('guide').hidden=true
   session++
   document.body.classList.remove('active')
   $('routeTitle').hidden=true
@@ -169,6 +270,10 @@ function reset(){
   $('info').textContent=land?'Ange två orter. Den streckade linjen visar fågelvägen.':'Ange två flygplatskoder.'
   if(points.includes(undefined)||distance(...points)<0.001)return say(land?'Välj två olika orter':'Välj två olika flygplatser')
   path=route(...points)
+  guideKey=guideURL+'?route='+encodeURIComponent(JSON.stringify([land,...points]))
+  $('guide').hidden=false
+  showBooks()
+  loadBooks()
   showFeed(path[0],null,null)
   const line=L.polyline(path,{dashArray:'5 7',color:'#87f3de'}).addTo(layers)
   map.fitBounds(line.getBounds(),{padding:[48,55],maxZoom:land?10:7})

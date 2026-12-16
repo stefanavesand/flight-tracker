@@ -25,3 +25,9 @@ assert.deepEqual(ahead(bands,[0,0],0,true,12,'left').map(x=>x.name),['West'])
 assert.deepEqual(ahead(bands,[0,0],0,true,12,'right').map(x=>x.name),['East'])
 assert.equal(ahead(bands,[0,0],0,true,3).length,0)
 assert.equal(ahead(bands,[0,0],180,true,12)[0].side,'left')
+import {match} from './public/guide.mjs'
+const hit={name:'Lund',label:'Ort · SE',point:[55.7,13.2]}
+const page={title:'Lund',extract:'Lund',coordinates:[{lat:55.705,lon:13.193}]}
+assert.equal(match(hit,{pages:[page]}),page)
+assert.equal(match({...hit,point:[59,16]},{pages:[page]}),undefined)
+assert.equal(match(hit,{pages:[{...page,pageprops:{disambiguation:''}}]}),undefined)

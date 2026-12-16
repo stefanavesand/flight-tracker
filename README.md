@@ -10,3 +10,5 @@ Data: [OurAirports](https://ourairports.com/data/) scheduled airports with IATA 
 Ground mode uses a modified [GeoNames cities1000](https://download.geonames.org/export/dump/) extract under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Populated places sorted by population, with name, country code and coordinates. Straight-line distance only. No turn-by-turn navigation.
 
 Coming Up uses the GeoNames SE country extract (CC BY 4.0), filtered to selected feature codes and reduced to names, Swedish categories and coordinates. Passage estimates assume constant track and speed. Visibility is not guaranteed.
+
+Travel guides are optional. A user-initiated download looks up up to 30 route landmarks by name on Swedish and English Wikipedia, validates geographic proximity and fetches available attributed Commons thumbnails. Guides are kept separately from the service worker cache, keyed by route on the device. Text extracts are CC BY-SA 4.0, images have individual credits. Browser storage eviction may remove downloads.
