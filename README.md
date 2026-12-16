@@ -3,6 +3,6 @@ Standalone Swedish passenger PWA. Serve public/ at a dedicated HTTPS path. No ba
 
 Run locally with `python -m http.server 8000` and open http://localhost:8000/public/. Run `node test.mjs` and `python smoke.py` with Playwright and Chromium installed. Bump the worker cache version for manual deployments.
 
-GitHub Actions tests pushes and PRs. Main publishes a versioned ZIP to Releases. For web deployment select GitHub Actions under Settings → Pages, set repository variable PAGES_ENABLED=true and run Flight Tracker manually once. Subsequent main updates deploy automatically.
+GitHub Actions tests pushes and PRs. Main publishes a versioned ZIP to Releases. GitHub Pages uses GitHub Actions as source and deploys automatically after each successful main release.
 
 Data: [OurAirports](https://ourairports.com/data/) scheduled airports with IATA codes and [Natural Earth](https://www.naturalearthdata.com/) 1:50m country polygons, public domain. Leaflet 1.9.4 license in public/LICENSE.

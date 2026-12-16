@@ -33,12 +33,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
-        if: vars.PAGES_ENABLED == 'true'
         with:
           path: public
   deploy:
     needs: release
-    if: vars.PAGES_ENABLED == 'true'
     runs-on: ubuntu-24.04
     environment: github-pages
     permissions:
