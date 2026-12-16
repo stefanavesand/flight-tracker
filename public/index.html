@@ -70,6 +70,25 @@ dialog a{color:#86ead6}
 #legend{font-size:12px;text-align:center;color:#b9d1e1}
 #legend span{color:#efbf86}
 #legend b{color:#5bb7dc}
+#openWindow{width:100%;margin-top:10px;border:1px solid #37746e}
+#windowView{width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border-radius:0;background:#081727}
+#lens,.glass{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.glass{display:flex;flex-direction:column;background:linear-gradient(#041325e6,transparent 28%,transparent 65%,#041325ed);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.glass header,#strip,#settings{margin:0;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}
+#strip{margin:0 16px;background:#041325cb;border-radius:14px;font-variant-numeric:tabular-nums}
+#azimuth{font-size:20px;color:#75ecd1}
+#markers{position:relative;flex:1}
+#markers button{position:absolute;transform:translate(-50%,-50%);border:1px solid #83edd5;background:#071a2deb;max-width:150px;padding:7px 10px;box-shadow:0 3px 14px #0005}
+#markers b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#markers small{color:white}
+#controls,#videoError{margin:8px 12px;padding:12px;background:#081b2feb;border-radius:16px;text-align:center}
+#controls label{width:auto;color:white;font-size:16px}
+#controls input{display:inline-block;width:20px;height:20px;vertical-align:middle;accent-color:#75ecd1}
+#controls #direction{width:95%;margin:12px 0}
+#controls input[hidden]{display:none}
+#controls>small{display:block;margin-top:8px}
+#radius{font:16px system-ui;color:white;background:#22526a;border:0;border-radius:10px;padding:8px}
+#hint{font-size:14px}
 </style>
 <header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div id=version style="justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
 <nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
@@ -89,6 +108,23 @@ dialog a{color:#86ead6}
 <div><small id=arrivalLabel>Ankomst ≈</small><strong id=eta>–</strong></div></article></section>
 <footer id=actions><button id=gps>Spåra live</button><button id=demo>Simulera</button></footer>
 <button hidden id=stop>Avsluta</button>
+<button id=openWindow disabled>◎　Window View</button>
+<dialog id=windowView aria-label="Window View">
+<video id=lens muted playsinline autoplay></video>
+<div class=glass>
+<header><b>ALOFT　/　VY</b><button id=exitWindow>Stäng</button></header>
+<div id=strip><span id=west></span><b id=azimuth></b><span id=east></span></div>
+<small id=videoError hidden>Kameran är inte tillgänglig. Kontrollera behörigheten i Safari.</small>
+<div id=markers></div>
+<div id=controls>
+<div id=hint></div>
+<div id=settings><small id=fix></small>
+<select id=radius aria-label="Räckvidd"><option value=2>2 km</option><option value=10>10 km</option><option value=30>30 km</option><option value=100>100 km</option><option value=200>200 km</option></select></div>
+<label><input type=checkbox id=manual> Manuell riktning</label>
+<input id=direction type=range min=0 max=359 value=0 aria-label="Riktning i grader" hidden>
+<small>Din verkliga position används även under simulering.</small>
+</div></div></dialog>
+<dialog id=placeView><h2 id=placeName></h2><p id=placeInfo></p><button id=placeMap>Visa på kartan</button> <button onclick="this.closest('dialog').close()">Tillbaka</button></dialog>
 <section id=guide hidden><b>Wikipedia · reseguide</b>
 <small id=pinHint hidden>W öppnar en artikel. Siffror visar flera artiklar i området.</small><small id=guideStatus role=status></small>
 <button id=saveGuide>Spara reseguide</button> <button id=readGuide hidden>Läs guiden</button>

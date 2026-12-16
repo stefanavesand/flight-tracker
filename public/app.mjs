@@ -1,3 +1,4 @@
+import {setupWindow} from './window.mjs'
 import {attachAtlas} from './atlas.mjs'
 import {keyFor,stops,download} from './guide.mjs'
 import {ahead,indexPlaces} from './coming.mjs'
@@ -92,6 +93,7 @@ function articlePosition(key){
   return [lat,lon+360*Math.round((path[0][1]-lon)/360)]
 }
 function locate(point,name){
+  if($('windowView').open)$('exitWindow').click()
   $('reader').close()
   map.panTo(point,{animate:false})
   clearTimeout(focusTimer)
@@ -423,6 +425,11 @@ async function init(){
   airports=data
   towns=places
   bands=indexPlaces(towns,sights)
+  const cameraBands=new Map(bands)
+  fetch('lakes.json').then(r=>r.json()).then(lakes=>{
+    for(const [n,rows] of indexPlaces([],lakes))cameraBands.set(n,[...rows,...(bands.get(n)||[])])
+  }).catch(()=>{})
+  setupWindow(cameraBands,()=>books,()=>land,openGuide,locate)
   names=towns.map(t=>normalize(t[0]))
   $('land').onclick=()=>chooseMode(true)
   $('flight').onclick=()=>chooseMode(false)

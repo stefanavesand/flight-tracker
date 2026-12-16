@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 server=ThreadingHTTPServer(('127.0.0.1',0),SimpleHTTPRequestHandler)
 Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/google-chrome' if __import__('os').environ.get('GITHUB_ACTIONS') else '/usr/bin/chromium' if __import__('os').path.isfile('/usr/bin/chromium') else None)
+    browser=p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],executable_path='/usr/bin/google-chrome' if __import__('os').environ.get('GITHUB_ACTIONS') else '/usr/bin/chromium' if __import__('os').path.isfile('/usr/bin/chromium') else None)
     ctx=browser.new_context(viewport={'width':390,'height':844})
     page=ctx.new_page()
     page.set_default_timeout(10000)
@@ -67,8 +67,37 @@ with sync_playwright() as p:
     page.reload()
     page.locator('#places button:has(.read)').first.click()
     assert page.inner_text('#pages p')=='Offlineartikel'
-    page.get_by_text('Visa på kartan',exact=True).click()
+    page.locator('#pages').get_by_text('Visa på kartan',exact=True).click()
     page.wait_for_selector('.selected-place')
     page.locator('.article-pin').click()
     assert page.inner_text('#pages p')=='Offlineartikel'
+    page.click('#reader header button')
+    page.evaluate("""async () => {
+      const cache=await caches.open('aloft-guides-1')
+      const data=await (await cache.match((await cache.keys())[0])).json()
+      const [,lat,lon]=JSON.parse(Object.keys(data)[0])
+      navigator.geolocation.watchPosition=ok=>{
+        ok({coords:{latitude:lat-0.005,longitude:lon,accuracy:4},timestamp:Date.now()})
+        return 12
+      }
+    }""")
+    page.click('#openWindow')
+    page.wait_for_function("document.querySelector('#lens').videoWidth>0")
+    assert 'Kompass' in page.inner_text('#hint')
+    page.evaluate("""() => {
+      window.stream=document.querySelector('#lens').srcObject
+      window.dispatchEvent(Object.assign(new Event('deviceorientation'),{webkitCompassHeading:359,beta:90,gamma:0}))
+    }""")
+    page.locator('#markers button').filter(has_text='Läs').first.click()
+    assert page.inner_text('#pages p')=='Offlineartikel'
+    page.click('#reader header button')
+    page.click('#exitWindow')
+    assert page.evaluate("window.stream.getTracks()[0].readyState")=='ended'
+    page.evaluate("() => {navigator.geolocation.watchPosition=(ok,err)=>err({code:1})}")
+    page.click('#openWindow')
+    page.wait_for_selector('text=Plats nekad')
+    page.check('#manual')
+    page.wait_for_selector('#direction')
+    assert page.locator('#markers button').count()==0
+    page.click('#exitWindow')
     browser.close()

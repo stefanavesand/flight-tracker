@@ -31,3 +31,8 @@ const page={title:'Lund',extract:'Lund',coordinates:[{lat:55.705,lon:13.193}]}
 assert.equal(match(hit,{pages:[page]}),page)
 assert.equal(match({...hit,point:[59,16]},{pages:[page]}),undefined)
 assert.equal(match(hit,{pages:[{...page,pageprops:{disambiguation:''}}]}),undefined)
+import {delta,around} from './public/window.mjs'
+assert.equal(delta(1,359),2)
+assert.equal(delta(359,1),-2)
+assert.equal(around(bands,[0,0],2,{}).length,0)
+assert.equal(around(bands,[0,0],10,{}).length,3)
