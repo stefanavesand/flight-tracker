@@ -1,3 +1,4 @@
+import {progress,remainingMinutes,phase,verticalRate} from './trip.mjs'
 import {distance,bearing,route} from './geo.mjs'
 const $=id=>document.getElementById(id)
 const say=text=>$('state').textContent=text
@@ -80,10 +81,19 @@ function drawTowns(){
 map.on('moveend',drawTowns)
 function reset(){
   session++
+  document.body.classList.remove('active')
+  $('routeTitle').hidden=true
+  $('phase').textContent='Planering'
+  $('progress').value=0
+  $('pct').textContent='0 %'
+  $('rateLabel').textContent=land?'Till målet':'Vertikalfart'
+  $('arrivalLabel').textContent='Ankomst ≈'
+  for(const key of ['rate','course','eta'])$(key).textContent='–'
   clearInterval(timer)
   if(watch!=null)navigator.geolocation.clearWatch(watch)
   watch=null
   $('stop').hidden=true
+  map.invalidateSize()
   $('actions').hidden=false
   track.setLatLngs([])
   plane.remove()
@@ -123,7 +133,24 @@ function reset(){
   $('info').textContent='Välj live för telefonens position eller simulera resan på en minut.'
   try{localStorage.setItem('aloft-route',codes.join(','))}catch{}
 }
-function update(p,heading,speed,alt){
+function update(p,heading,speed,alt,rate,step){
+  const end=path.at(-1)
+  const left=distance(p,end)
+  const total=distance(path[0],end)
+  const percent=step===120?100:progress(total,left)
+  $('progress').value=percent
+  $('pct').textContent=percent+' %'
+  $('course').textContent=Number.isFinite(heading)&&speed!==0?Math.round(heading)%360+'°':'–'
+  $('rate').textContent=land?(left<0.01?'–':Math.round(bearing(p,end))%360+'°'):metric(rate,'m/min')
+  $('phase').textContent=phase(land,speed,alt,rate)
+  const mins=remainingMinutes(left,speed)
+  if(step!==undefined){
+    $('phase').textContent=step===120?(land?'Framme':'Landat'):$('phase').textContent
+    $('arrivalLabel').textContent='Demo kvar'
+    $('eta').textContent=Math.ceil((120-step)/2)+' s'
+  }else{
+    $('eta').textContent=mins===null?'–':new Date(Date.now()+mins*60000).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})
+  }
   const prev=track.getLatLngs().at(-1)?.lng??path[0][1]
   p=[p[0],p[1]+360*Math.round((prev-p[1])/360)]
   track.addLatLng(p)
@@ -139,6 +166,11 @@ function update(p,heading,speed,alt){
 function start(live){
   reset()
   if(!path.length)return
+  document.body.classList.add('active')
+  $('routeTitle').textContent=fields.map(f=>f.value).join('   →   ')
+  $('routeTitle').hidden=false
+  map.invalidateSize()
+  $('phase').textContent='Väntar på position'
   $('stop').hidden=false
   $('actions').hidden=true
   const id=session
@@ -149,22 +181,27 @@ function start(live){
     say(land?'Simulering · land':'Simulering')
     timer=setInterval(()=>{
       const k=Math.min(1,i/15,(120-i)/15)
-      update(path[i],bearing(path[Math.min(i,119)],path[Math.min(120,i+1)]),land?(i===120?0:60):850*k,land?null:10800*k)
+      update(path[i],bearing(path[Math.min(i,119)],path[Math.min(120,i+1)]),land?(i===120?0:60):850*k,land?null:10800*k,land?null:i>0&&i<15?720:i>105&&i<120?-720:0,i)
       if(i++===120){clearInterval(timer);say('Simulering klar')}
     },500)
     return
   }
   say('Söker position…')
-  $('info').textContent='Håll sidan öppen. Streck betyder att värde saknas. Positionen skickas inte vidare.'
+  $('info').textContent='Håll sidan öppen. Ankomst i telefonens lokala tid beräknas från fågelvägen och aktuell fart. Streck betyder att värde saknas.'
   if(!navigator.geolocation)return say('Plats saknas')
+  const samples=[]
+  function stale(){
+    $('phase').textContent='Väntar på position'
+    for(const key of ['speed','alt','course','rate','eta'])$(key).textContent='–'
+  }
   let last
-  timer=setInterval(()=>{if(Date.now()-last>30000)say('Senast kända position · över 30 s')},1000)
+  timer=setInterval(()=>{if(Date.now()-last>30000){stale();say('Senast kända position · över 30 s')}},1000)
   watch=navigator.geolocation.watchPosition(({coords:c,timestamp})=>{
     if(id!==session)return
     last=timestamp
     say('Live · ±'+metric(c.accuracy,'m'))
-    update([c.latitude,c.longitude],c.heading,c.speed==null?null:c.speed*3.6,c.altitude)
-  },e=>{if(id===session)say(e.code===1?'Platsåtkomst nekad':'Ingen ny position')},
+    update([c.latitude,c.longitude],c.heading,c.speed==null?null:c.speed*3.6,c.altitude,verticalRate(samples,timestamp,c.altitude))
+  },e=>{if(id===session){stale();say(e.code===1?'Platsåtkomst nekad':'Ingen ny position')}},
   {enableHighAccuracy:true,maximumAge:0,timeout:300000})
 }
 async function init(){

@@ -1,5 +1,5 @@
 const nameCache='flight-tracker-v1'
-const files=['./','app.mjs','geo.mjs','manifest.webmanifest','192.png','512.png','world.json','airports.json','towns.json','leaflet.css','leaflet.js']
+const files=['./','app.mjs','geo.mjs','trip.mjs','manifest.webmanifest','192.png','512.png','world.json','airports.json','towns.json','leaflet.css','leaflet.js']
 self.oninstall=e=>e.waitUntil(caches.open(nameCache).then(c=>c.addAll(files.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))
 self.onactivate=e=>e.waitUntil(activate())
 async function activate(){

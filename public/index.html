@@ -27,8 +27,22 @@ nav [aria-pressed=true]{background:#29516a;color:white}
 #choices button{display:block;text-align:left;width:100%;border-radius:0;border-bottom:1px solid #335062;padding:11px}
 #choices button:last-child{border-radius:0 0 14px 14px}
 a{color:inherit}
+
+#trip{background:linear-gradient(115deg,#153850,#102c43);border:1px solid #224258;border-radius:20px;margin:12px 0;padding:14px;font-variant-numeric:tabular-nums}
+#trip header{margin:0;letter-spacing:0;font-size:15px}
+#trip article{display:grid;grid-template-columns:repeat(3,1fr);background:none;margin:0;padding:0;gap:12px 0}
+#trip strong{font-size:clamp(15px,4.2vw,21px)}
+#trip article div:nth-child(3n+2){border-inline:1px solid #31516a}
+#trip progress{width:100%;height:6px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:#365367;margin:11px 0}
+progress::-webkit-progress-bar{background:#365367}
+progress::-webkit-progress-value{background:#76ebd1;border-radius:9px}
+progress::-moz-progress-bar{background:#76ebd1}
+#version{display:flex}
+body.active nav,body.active #plan,body.active #choices,body.active #version{display:none}
+body.active #map{height:39svh}
+#routeTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 </style>
-<header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
+<header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div id=version style="justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
 <nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
 <div style="position:relative"><form id=plan>
 <label>Från<input id=from aria-label=Från list=ports value=ARN maxlength=3 autocomplete=off><span></span></label>
@@ -36,8 +50,13 @@ a{color:inherit}
 <label>Till<input id=to aria-label=Till list=ports value=BCN maxlength=3 autocomplete=off><span></span></label>
 </form><div id=choices></div></div>
 <datalist id=ports></datalist>
-<div id=map><div id=state role=status>Läser karta…</div></div>
-<article><div><small>Kvar</small><strong id=left>–</strong></div><div><small>Fart</small><strong id=speed>–</strong></div><div><small>Höjd</small><strong id=alt>–</strong></div></article>
+<div id=routeTitle hidden></div><div id=map><div id=state role=status>Läser karta…</div></div>
+<section id=trip>
+<header><b id=phase>Planering</b><b id=pct>0 %</b></header>
+<progress aria-label="Resans framsteg" id=progress max=100 value=0></progress>
+<article><div><small>Kvar</small><strong id=left>–</strong></div><div><small>Fart</small><strong id=speed>–</strong></div><div><small>Höjd</small><strong id=alt>–</strong></div><div><small>Kurs</small><strong id=course>–</strong></div>
+<div><small id=rateLabel>Vertikalfart</small><strong id=rate>–</strong></div>
+<div><small id=arrivalLabel>Ankomst ≈</small><strong id=eta>–</strong></div></article></section>
 <footer id=actions><button id=gps>Spåra live</button><button id=demo>Simulera</button></footer>
 <button hidden id=stop>Avsluta</button>
 <p id=info>Ange flygplatsens IATA-kod. Din position stannar på enheten.</p>

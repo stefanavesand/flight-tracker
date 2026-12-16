@@ -22,6 +22,8 @@ with sync_playwright() as p:
     page.click('#gps')
     assert page.inner_text('#speed')=='720 km/h'
     assert page.inner_text('#alt')=='9950 m'
+    assert page.inner_text('#eta')!='–'
+    assert page.inner_text('#rate')=='–'
     page.click('#stop')
     page.click('#swap')
     assert page.input_value('#from')=='BCN'
