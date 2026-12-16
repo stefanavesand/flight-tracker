@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 server=ThreadingHTTPServer(('127.0.0.1',0),SimpleHTTPRequestHandler)
 Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium' if __import__('os').path.isfile('/usr/bin/chromium') else None)
+    browser=p.chromium.launch(executable_path='/usr/bin/google-chrome' if __import__('os').environ.get('GITHUB_ACTIONS') else '/usr/bin/chromium' if __import__('os').path.isfile('/usr/bin/chromium') else None)
     ctx=browser.new_context(viewport={'width':390,'height':844})
     page=ctx.new_page()
     page.set_default_timeout(10000)
