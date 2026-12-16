@@ -198,7 +198,41 @@ async function init(){
 }
 init().catch(e=>{console.error(e);say('Kunde inte läsa kartan. Ladda om online.')})
 async function cacheApp(){
-  await navigator.serviceWorker.register('./sw.js')
+  const sw=navigator.serviceWorker
+  const hadController=!!sw.controller
+  const button=$('refresh')
+  let reload=false
+  sw.addEventListener('controllerchange',()=>{
+    if(!hadController)return
+    if(reload)location.reload()
+    else button.textContent='Öppna ny version'
+  })
+  const reg=await sw.register('./sw.js',{updateViaCache:'none'})
+  button.onclick=async()=>{
+    if(button.textContent==='Öppna ny version')return location.reload()
+    if(!$('stop').hidden&&!confirm('Avsluta spårningen om en uppdatering hittas?'))return
+    button.disabled=true
+    button.textContent='Kontrollerar…'
+    try{
+      reload=true
+      await reg.update()
+      const worker=reg.installing||reg.waiting
+      if(worker){
+        button.textContent='Hämtar…'
+        worker.onstatechange=()=>{
+          if(worker.state==='redundant'){
+            button.disabled=false
+            reload=false
+            button.textContent='Försök igen'
+          }
+        }
+        return
+      }
+      button.textContent='Senaste versionen'
+    }catch{button.textContent='Kontrollera nätet'}
+    reload=false
+    button.disabled=false
+  }
   await navigator.serviceWorker.ready
   $('offline').textContent='✓ Offlineklar'
 }

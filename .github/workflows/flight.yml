@@ -11,6 +11,7 @@ jobs:
       - run: |
           python -m pip install playwright==1.51.0
           python smoke.py
+      - run: sed -i "s/BUILD_ID/${GITHUB_SHA:0:7}/" public/index.html
       - run: sed -i "s/flight-tracker-v1/flight-tracker-$GITHUB_SHA/" public/sw.js
       - uses: actions/upload-artifact@v4
         with:
