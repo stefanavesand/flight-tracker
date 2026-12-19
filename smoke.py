@@ -86,6 +86,10 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#lens').videoWidth>0")
     page.wait_for_selector('#aim')
     assert 'Kompass' in page.inner_text('#hint')
+    page.wait_for_selector('#mini')
+    page.click('#toggleMap')
+    assert not page.is_visible('#mini')
+    page.click('#toggleMap')
     page.click('#aim')
     page.wait_for_selector('#markers button')
     page.uncheck('#manual')
@@ -109,6 +113,12 @@ with sync_playwright() as p:
     orient(90,0,-90,203)
     page.wait_for_function("document.querySelector('#azimuth').textContent==='N 0°'")
     page.locator('#markers button').filter(has_text='Läs').first.wait_for()
+    assert page.is_visible('#mini')
+    assert page.evaluate('''() => {
+      const c=document.querySelector('#mini').getContext('2d')
+      return c.getImageData(180,180,1,1).data[0]===255 &&
+        new Set(new Uint32Array(c.getImageData(0,0,360,360).data.buffer)).size>20
+    }''')
     orient(270,0,-90,203)
     page.wait_for_function("document.querySelector('#azimuth').textContent==='S 180°'")
     page.click('#north')
@@ -121,6 +131,7 @@ with sync_playwright() as p:
     page.evaluate("() => {navigator.geolocation.watchPosition=(ok,err)=>err({code:1})}")
     page.click('#openWindow')
     page.wait_for_selector('text=Plats nekad')
+    assert not page.is_visible('#mini')
     page.check('#manual')
     page.wait_for_selector('#direction')
     assert page.locator('#markers button').count()==0

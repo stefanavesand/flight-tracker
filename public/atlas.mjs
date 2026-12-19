@@ -47,8 +47,10 @@ function paint(ctx,cell,x,y,zoom,origin){
   }
 }
 
+let atlasCells
 export function attachAtlas(map,buffer){
   const cells=readAtlas(buffer)
+  atlasCells=cells
   const pane=map.createPane('atlas')
   pane.style.zIndex=350
   pane.style.pointerEvents='none'
@@ -81,4 +83,67 @@ export function attachAtlas(map,buffer){
   }
   map.on('moveend resize',render)
   render()
+}
+
+// Share the regional map's decoded cells. Repaint the terrain only after
+// movement or a range change, independently of compass updates.
+export function miniMap(canvas){
+  const base=document.createElement('canvas')
+  const size=360,center=size/2
+  canvas.width=canvas.height=base.width=base.height=size
+  const ctx=canvas.getContext('2d')
+  const terrain=base.getContext('2d')
+  let previous
+  return (position,radius,heading,half,places)=>{
+    const {latitude:lat,longitude:lon}=position.coords
+    if(!atlasCells||Math.abs(lat)>85)return false
+    const key=[lat.toFixed(4),lon.toFixed(4),radius].join('/')
+    if(key!==previous){
+      previous=key
+      const zoom=Math.log2(40075*Math.cos(lat*Math.PI/180)*center/(radius*256))
+      const origin=L.CRS.EPSG3857.latLngToPoint(L.latLng(lat,lon),zoom).subtract([center,center])
+      const [nw,se]=[origin,origin.add([size,size])].map(p=>L.CRS.EPSG3857.pointToLatLng(p,zoom))
+      terrain.fillStyle=colors[2]
+      terrain.fillRect(0,0,size,size)
+      for(let x=Math.floor(nw.lng/5);x<=Math.floor(se.lng/5);x++){
+        for(let y=Math.floor(se.lat/5);y<=Math.floor(nw.lat/5);y++){
+          const cell=atlasCells.get(((x+36)%72+72)%72-36+'_'+y)
+          if(cell)paint(terrain,cell,x,y,zoom,origin)
+        }
+      }
+    }
+    ctx.drawImage(base,0,0)
+    const angle=deg=>(deg-90)*Math.PI/180
+    if(Number.isFinite(heading)){
+      ctx.beginPath()
+      ctx.moveTo(center,center)
+      ctx.arc(center,center,center,angle(heading-half),angle(heading+half))
+      ctx.closePath()
+      ctx.fillStyle='#73efd643'
+      ctx.fill()
+      ctx.strokeStyle='#78ffdc'
+      ctx.lineWidth=3
+      ctx.stroke()
+    }
+    function dot(x,y,r,color){
+      ctx.beginPath()
+      ctx.arc(x,y,r,0,2*Math.PI)
+      ctx.fillStyle=color
+      ctx.fill()
+      ctx.strokeStyle='#061727'
+      ctx.lineWidth=3
+      ctx.stroke()
+    }
+    for(const place of places){
+      const a=angle(place.angle), d=(center-8)*place.km/radius
+      dot(center+d*Math.cos(a),center+d*Math.sin(a),8,'#ffdc85')
+    }
+    dot(center,center,11,'white')
+    ctx.textAlign='center'
+    ctx.font='bold 32px system-ui'
+    ctx.strokeText('N',center,36)
+    ctx.fillStyle='white'
+    ctx.fillText('N',center,36)
+    return true
+  }
 }

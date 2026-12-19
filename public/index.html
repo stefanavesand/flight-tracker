@@ -107,6 +107,15 @@ dialog a{color:#86ead6}
  #controls label{font-size:13px}
  #hint{font-size:12px}
 }
+
+#scene{position:relative;flex:1 0 64px}
+#scene #markers{position:absolute;inset:0}
+#mini{position:absolute;top:5px;left:5px;border:2px solid #d6fff5bb;border-radius:50%;box-shadow:0 2px 10px #0019;pointer-events:none}
+#toggleMap{font-size:14px;padding:10px;background:#163747;color:white}
+@media (orientation:landscape) and (max-height:550px){
+ #strip{margin-right:200px}
+ .glass header{gap:4px}
+}
 </style>
 <header><b>✈　ALOFT</b><output id=offline>Förbereder offline…</output></header><div id=version style="justify-content:space-between;align-items:center;margin-bottom:12px"><small>Version BUILD_ID</small><button style="font-size:13px;padding:8px 12px" id=refresh>Sök uppdatering</button></div>
 <nav><button id=flight aria-pressed=true>Flygplatser</button><button id=land aria-pressed=false>Orter</button></nav>
@@ -130,10 +139,10 @@ dialog a{color:#86ead6}
 <dialog id=windowView aria-label="Window View">
 <video id=lens muted playsinline autoplay></video>
 <div class=glass>
-<header><b>ALOFT　/　VY</b><button id=exitWindow>Stäng</button></header>
+<header><b>ALOFT　/　VY</b><button id=toggleMap hidden> Dölj karta</button><button id=exitWindow>Stäng</button></header>
 <div id=strip><span id=west></span><b id=azimuth></b><span id=east></span></div>
 <small id=videoError hidden>Kameran är inte tillgänglig. Kontrollera behörigheten i Safari.</small>
-<div id=markers></div>
+<div id=scene><canvas id=mini hidden aria-label="Karta med norr uppåt, din position och kamerans synfält"></canvas><div id=markers></div></div>
 <div id=controls>
 <div id=hint></div><button hidden id=aim>Visa plats i manuellt läge</button>
 <div id=settings><small id=fix></small><b id=nearbyCount></b>

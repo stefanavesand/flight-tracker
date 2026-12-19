@@ -1,3 +1,4 @@
+import {miniMap} from './atlas.mjs'
 import {bearing,distance} from './geo.mjs'
 import {keyFor} from './guide.mjs'
 
@@ -42,6 +43,12 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
   const dialog=$('windowView'),video=$('lens'),layer=$('markers')
   let session=0,watch,timer,position,heading,pitch,measured,near=[],gpsMessage
   let reference=null,relative=null,calibrated=false,flat=false,needsAnchor=false
+  const inset=$('mini'),toggle=$('toggleMap'),renderMini=miniMap(inset)
+  let showMapInset=true
+  toggle.onclick=()=>{
+    showMapInset=!showMapInset
+    paint()
+  }
   function stop(){
     session++
     if(watch!=null)navigator.geolocation.clearWatch(watch)
@@ -115,14 +122,22 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
     $('nearbyCount').textContent=usable?near.length+' inom '+$('radius').value+' km':'–'
     let hint=near.length?'Tryck på en plats · ungefärligt läge':+$('radius').value<200?'Inga platser i registret här. Öka räckvidden.':'Inga platser inom 200 km.'
     const w=layer.clientWidth,height=layer.clientHeight
-    const used=[],visible=new Set()
+    const used=[],visible=new Set(),shown=[]
+    toggle.hidden=!isLand()
+    toggle.textContent=showMapInset?'Dölj karta':'Visa karta'
+    toggle.setAttribute('aria-pressed',String(showMapInset))
+    inset.hidden=!(showMapInset&&isLand()&&usable)
+    const insetSize=Math.min(152,Math.floor(w*.4),height-10)
+    inset.style.width=Math.max(0,insetSize)+'px'
+    const reserve=inset.hidden?0:insetSize+8
     const half=horizontal?32:24
     const focal=w/(2*Math.tan(half*rad))
     if(!warning&&height>=62)for(const item of targets(near,h,half)){
       const offset=delta(item.angle,h)
       const outside=Math.abs(offset)>half
       const projected=Math.max(-half,Math.min(half,offset))
-      const x=Math.max(77,Math.min(w-77,w/2+Math.tan(projected*rad)*focal))
+      let x=Math.max(77,Math.min(w-77,w/2+Math.tan(projected*rad)*focal))
+      if(reserve&&height-reserve<65)x=Math.max(x,reserve+77)
       const dip=!isLand()&&position.coords.altitude>1000?Math.atan2(position.coords.altitude,item.km*1000)/rad:0
       const tilt=(manual?0:pitch)+dip
       const raw=height/2+Math.tan(Math.max(-85,Math.min(85,tilt))*rad)*focal
@@ -134,9 +149,10 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
       }else if(!visible.size&&arrow){
         hint=arrow==='↑'?'Rikta kameran uppåt':'Rikta kameran nedåt'
       }
-      const y=[0,-64,64,-128,128,-192,192].map(d=>ideal+d).find(v=>v>=31&&v<=height-31&&!used.some(([a,b])=>Math.abs(a-x)<155&&Math.abs(b-v)<61))
+      const y=[0,-64,64,-128,128,-192,192, height-32-ideal].map(d=>ideal+d).find(v=>(!reserve||x>reserve+75||v>reserve+30)&&v>=31&&v<=height-31&&!used.some(([a,b])=>Math.abs(a-x)<155&&Math.abs(b-v)<61))
       if(y===undefined)continue
       used.push([x,y])
+      shown.push(item)
       const key=keyFor(item)
       let button=Array.from(layer.children).find(el=>el.dataset.id===key)
       if(!button){
@@ -154,6 +170,7 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
       visible.add(key)
       if(visible.size===6)break
     }
+    if(!inset.hidden&&!renderMini(position,+$('radius').value,h,half,shown))inset.hidden=true
     for(const el of Array.from(layer.children))if(!visible.has(el.dataset.id))el.remove()
     $('hint').textContent=warning||(!fresh?'Senast kända position · ':'')+hint
   }
