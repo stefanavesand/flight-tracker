@@ -136,4 +136,18 @@ with sync_playwright() as p:
     page.wait_for_selector('#direction')
     assert page.locator('#markers button').count()==0
     page.click('#exitWindow')
+    # East-facing observer: east is up and north is left.
+    page.evaluate('''async () => {
+      const {miniMap}=await import('./atlas.mjs')
+      const canvas=document.createElement('canvas')
+      const draw=miniMap(canvas)
+      const pixel=(x,y)=>Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data).slice(0,3).join()
+      const places=[{angle:90,km:5},{angle:0,km:5}]
+      for(const heading of [0,90,180,90]){
+        draw({coords:{latitude:59,longitude:18}},10,heading,24,places)
+        const x=heading===0?266:94
+        if(pixel(x,180)!=='255,220,133')throw Error('Incorrect marker bearing')
+        if(heading===90&&pixel(180,94)!=='255,220,133')throw Error('East should be up')
+      }
+    }''')
     browser.close()

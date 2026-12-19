@@ -112,6 +112,13 @@ export function miniMap(canvas){
         }
       }
     }
+    // Rotate terrain, bearings and sector together around the observer.
+    const rotation=Number.isFinite(heading)?-heading*Math.PI/180:0
+    ctx.clearRect(0,0,size,size)
+    ctx.save()
+    ctx.translate(center,center)
+    ctx.rotate(rotation)
+    ctx.translate(-center,-center)
     ctx.drawImage(base,0,0)
     const angle=deg=>(deg-90)*Math.PI/180
     if(Number.isFinite(heading)){
@@ -139,11 +146,17 @@ export function miniMap(canvas){
       dot(center+d*Math.cos(a),center+d*Math.sin(a),8,'#ffdc85')
     }
     dot(center,center,11,'white')
+    ctx.restore()
+    const northX=center+(center-24)*Math.sin(rotation)
+    const northY=center-(center-24)*Math.cos(rotation)
     ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.strokeStyle='#061727'
+    ctx.lineWidth=5
     ctx.font='bold 32px system-ui'
-    ctx.strokeText('N',center,36)
+    ctx.strokeText('N',northX,northY)
     ctx.fillStyle='white'
-    ctx.fillText('N',center,36)
+    ctx.fillText('N',northX,northY)
     return true
   }
 }
