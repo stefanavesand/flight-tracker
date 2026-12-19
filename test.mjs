@@ -40,3 +40,10 @@ import {targets} from './public/window.mjs'
 assert.deepEqual(targets([],0),[])
 assert.deepEqual(targets([{angle:210},{angle:311}],0),[{angle:311}])
 assert.deepEqual(targets([{angle:2},{angle:140}],357),[{angle:2}])
+import {lensYaw} from './public/window.mjs'
+assert.equal(lensYaw(0,90,0),0)
+assert.equal(lensYaw(180,90,0),180)
+assert.equal(lensYaw(90,0,-90),0)
+assert.equal(lensYaw(270,0,90),0)
+assert.equal(lensYaw(90,0,90),180)
+assert.equal(lensYaw(0,0,0),null)

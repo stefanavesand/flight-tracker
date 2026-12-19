@@ -101,6 +101,21 @@ with sync_playwright() as p:
     page.locator('#markers button').filter(has_text='Läs').first.click()
     assert page.inner_text('#pages p')=='Offlineartikel'
     page.click('#reader header button')
+    page.set_viewport_size({'width':844,'height':390})
+    def orient(alpha,beta,gamma,compass):
+        page.evaluate("""values=>window.dispatchEvent(Object.assign(new Event('deviceorientation'),values))""",
+                      dict(alpha=alpha,beta=beta,gamma=gamma,webkitCompassHeading=compass))
+    orient(0,0,0,0)
+    orient(90,0,-90,203)
+    page.wait_for_function("document.querySelector('#azimuth').textContent==='N 0°'")
+    page.locator('#markers button').filter(has_text='Läs').first.wait_for()
+    orient(270,0,-90,203)
+    page.wait_for_function("document.querySelector('#azimuth').textContent==='S 180°'")
+    page.click('#north')
+    page.wait_for_function("document.querySelector('#azimuth').textContent==='N 0°'")
+    orient(90,0,90,203)
+    page.wait_for_function("document.querySelector('#azimuth').textContent==='N 0°'")
+    page.set_viewport_size({'width':390,'height':844})
     page.click('#exitWindow')
     assert page.evaluate("window.stream.getTracks()[0].readyState")=='ended'
     page.evaluate("() => {navigator.geolocation.watchPosition=(ok,err)=>err({code:1})}")

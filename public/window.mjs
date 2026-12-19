@@ -3,8 +3,17 @@ import {keyFor} from './guide.mjs'
 
 const rad=Math.PI/180
 export const delta=(target,heading)=>(target-heading+540)%360-180
-export function targets(near,h){
-  const front=near.filter(item=>Math.abs(delta(item.angle,h))<=24)
+// Project the rear lens (-Z) onto the horizontal plane after Z-X-Y rotation.
+// Screen rotation is around the lens axis and must not be added again.
+const wrap=a=>(a%360+360)%360
+export function lensYaw(alpha,beta,gamma){
+  const east=-Math.sin(gamma*rad)
+  const north=Math.sin(beta*rad)*Math.cos(gamma*rad)
+  if(Math.hypot(east,north)<0.08)return null
+  return wrap(Math.atan2(east,north)/rad-alpha)
+}
+export function targets(near,h,half=24){
+  const front=near.filter(item=>Math.abs(delta(item.angle,h))<=half)
   if(front.length||!near.length)return front
   return [near.reduce((a,b)=>Math.abs(delta(a.angle,h))<=Math.abs(delta(b.angle,h))?a:b)]
 }
@@ -32,6 +41,7 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
   const $=id=>document.getElementById(id)
   const dialog=$('windowView'),video=$('lens'),layer=$('markers')
   let session=0,watch,timer,position,heading,pitch,measured,near=[],gpsMessage
+  let reference=null,relative=null,calibrated=false,flat=false,needsAnchor=false
   function stop(){
     session++
     if(watch!=null)navigator.geolocation.clearWatch(watch)
@@ -45,11 +55,35 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
     if(dialog.open)dialog.close()
   }
   function orient(e){
-    if(Number.isFinite(e.webkitCompassHeading)&&!(e.webkitCompassAccuracy<0))heading=e.webkitCompassHeading
-    else if(e.absolute&&Number.isFinite(e.alpha))heading=(360-e.alpha)%360
-    else return
+    const ios=Number.isFinite(e.webkitCompassHeading)&&!(e.webkitCompassAccuracy<0)
+    const rotation=[e.alpha,e.beta,e.gamma].every(Number.isFinite)
+    if(!rotation&&!ios)return
+    const beta=e.beta??90,gamma=e.gamma??0
+    pitch=Math.asin(-Math.cos(beta*rad)*Math.cos(gamma*rad))/rad
+    relative=rotation?lensYaw(e.alpha,beta,gamma):null
+    flat=rotation&&relative===null
+    // On iOS alpha is relative. Anchor it to the compass with the screen
+    // facing up, where the natural top edge has a well-defined azimuth.
+    if(!calibrated&&rotation){
+      if(ios&&pitch < -65)reference=wrap(e.webkitCompassHeading+e.alpha)
+      else if(!ios&&e.absolute)reference=0
+    }
+    needsAnchor=rotation&&ios&&reference===null
+    if(flat||needsAnchor)heading=null
+    else if(relative!==null&&reference!==null)heading=wrap(relative+reference)
+    else heading=ios?e.webkitCompassHeading:null
     measured=Date.now()
-    pitch=Number.isFinite(e.beta)?Math.asin(-Math.cos(e.beta*rad)*Math.cos((e.gamma||0)*rad))/rad:0
+  }
+  $('north').onclick=()=>{
+    if(calibrated){
+      calibrated=false
+      reference=heading=null
+    }else if(relative!==null&&Date.now()-measured<3000){
+      reference=wrap(-relative)
+      calibrated=true
+      heading=0
+    }
+    paint()
   }
   function refresh(){
     near=position?around(bands,[position.coords.latitude,position.coords.longitude],+$('radius').value,getBooks()):[]
@@ -68,6 +102,8 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
     const age=position?Math.floor((Date.now()-position.timestamp)/1000):Infinity
     const usable=age<30||(age<300&&!(position.coords.speed>0.5)&&isLand())
     const fresh=age<30
+    $('north').hidden=manual||(!calibrated&&(relative===null||Date.now()-measured>=3000))
+    $('north').textContent=calibrated?'Återställ norr':'Sätt vy till norr'
     $('direction').hidden=!manual
     $('aim').hidden=!!(manual||valid||!usable||!near.length)
     $('azimuth').textContent=valid?compass[Math.round(h/45)%8]+' '+degrees(h):'–'
@@ -75,16 +111,17 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
     $('east').textContent=valid?degrees(h+20):''
     $('fix').textContent=fresh?'GPS ±'+Math.round(position.coords.accuracy)+' m':position?'Senast för '+age+' s sedan':gpsMessage
     const horizontal=dialog.clientWidth>dialog.clientHeight
-    const warning=horizontal?'Håll mobilen stående':!usable?'Väntar på aktuell position':!valid?'Kompass saknas. Välj manuell riktning.':''
+    const warning=!usable?'Väntar på aktuell position':needsAnchor&&!manual&&!valid?'Håll skärmen plant uppåt en stund eller rikta mot norr och tryck nedan.':flat&&!manual?'Lyft kameran mot horisonten':!valid?'Kompass saknas. Välj manuell riktning.':''
     $('nearbyCount').textContent=usable?near.length+' inom '+$('radius').value+' km':'–'
     let hint=near.length?'Tryck på en plats · ungefärligt läge':+$('radius').value<200?'Inga platser i registret här. Öka räckvidden.':'Inga platser inom 200 km.'
     const w=layer.clientWidth,height=layer.clientHeight
     const used=[],visible=new Set()
-    const focal=w/(2*Math.tan(24*rad))
-    if(!warning&&height>=62)for(const item of targets(near,h)){
+    const half=horizontal?32:24
+    const focal=w/(2*Math.tan(half*rad))
+    if(!warning&&height>=62)for(const item of targets(near,h,half)){
       const offset=delta(item.angle,h)
-      const outside=Math.abs(offset)>24
-      const projected=Math.max(-24,Math.min(24,offset))
+      const outside=Math.abs(offset)>half
+      const projected=Math.max(-half,Math.min(half,offset))
       const x=Math.max(77,Math.min(w-77,w/2+Math.tan(projected*rad)*focal))
       const dip=!isLand()&&position.coords.altitude>1000?Math.atan2(position.coords.altitude,item.km*1000)/rad:0
       const tilt=(manual?0:pitch)+dip
@@ -110,8 +147,8 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
       }
       button.onclick=()=>inspect(item)
       button.classList.toggle('edge',!!arrow)
-      button.firstChild.textContent=(arrow||icons[item.type]||'◆')+' '+item.name
-      button.lastChild.textContent=(item.km<1?Math.round(item.km*1000)+' m':item.km.toFixed(1)+' km')+(item.book?' · Läs ›':' · '+item.type)
+      button.firstChild.textContent=outside?arrow+' Utanför bild':(arrow||icons[item.type]||'◆')+' '+item.name
+      button.lastChild.textContent=outside?item.name+' · '+degrees(item.angle):(item.km<1?Math.round(item.km*1000)+' m':item.km.toFixed(1)+' km')+(item.book?' · Läs ›':' · '+item.type)
       button.style.left=x+'px'
       button.style.top=y+'px'
       visible.add(key)
@@ -123,6 +160,8 @@ export function setupWindow(bands,getBooks,isLand,read,showMap){
   $('openWindow').disabled=false
   $('openWindow').onclick=async()=>{
     const id=++session
+    reference=relative=null
+    calibrated=flat=needsAnchor=false
     position=heading=measured=null
     near=[]
     pitch=0
